@@ -1,7 +1,7 @@
 {
   "name": "mdnotate",
   "private": true,
-  "version": "0.17.0",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "icons": "node design/app-icon/build-icons.mjs",
