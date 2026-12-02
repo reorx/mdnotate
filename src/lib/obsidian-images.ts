@@ -89,9 +89,13 @@ export function remarkObsidianImages(this: Processor) {
   (data.fromMarkdownExtensions ??= []).push(mdast);
 }
 
+export function parseReaderMarkdown(content: string) {
+  return fromMarkdown(content, { extensions: [gfm(), syntax], mdastExtensions: [gfmFromMarkdown(), mdast] });
+}
+
 export function hasObsidianImages(content: string): boolean {
   if (!content.includes('![[')) return false;
-  const tree = fromMarkdown(content, { extensions: [gfm(), syntax], mdastExtensions: [gfmFromMarkdown(), mdast] });
+  const tree = parseReaderMarkdown(content);
   function contains(node: { type: string; data?: unknown; children?: typeof tree.children }): boolean {
     if (node.type === 'image' && node.data) return true;
     return node.children?.some(contains) ?? false;

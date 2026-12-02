@@ -1,6 +1,6 @@
 ---
 created: 2026-09-28
-updated: 2026-11-01
+updated: 2026-12-02
 tags:
   - reader
   - layout
@@ -47,6 +47,12 @@ Markdown 文件开头用 `---` 包裹的 YAML 在正文顶部按字段列表显�
 字段列表使用正文的字号和深浅主题，窄正文列自动改为上下排列。字段和值可以搜索、划词和标注，只有「Front matter」界面标签带 `not-annotatable`；元数据不进入目录。
 
 这次布局改变了渲染文本偏移，所以仅含已闭合 Front Matter 的 Markdown 使用 `:front-matter-v1` 哈希后缀。升级前的标注经现有失效机制删除并提示，避免高亮错位；普通 Markdown、纯文本、docId 不受影响。以后再改变元数据文本布局时也须升级这个版本。
+
+## Markdown 中的 HTML 表格
+
+OCR 导出的 Markdown 常用 HTML 表格表达跨行和跨列。阅读器保留表头、行组、空单元格、`rowspan` 和 `colspan`，窄窗口里沿用 GFM 表格的横向滚动容器。可以在单元格里查找、划词和写评论。源码视图、编辑器和复制原文保留输入文件里的标签。
+
+`html-tables.ts` 在 Markdown 识别出的块级 HTML 中查找闭合的表格，使用 parse5 解析，再按允许列表构建渲染节点。单元格支持换行和常用文字格式，链接只显示文字，事件和内联样式不进入 DOM。围栏和缩进代码块里的示例按代码展示。
 
 ## Obsidian 图片与本地附件
 

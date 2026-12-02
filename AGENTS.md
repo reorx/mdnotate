@@ -24,6 +24,7 @@ src/lib/          纯逻辑 + hook，按主题：
   阅读器       search + use-doc-search + find-painter（⌘F）、use-select-all（⌘A）、
                keys（按键谓词）、toc、doc-info、panels、window-drag、
                box-table（CLI 框线表格 → GFM 表格，只喂渲染器、不动 store）、
+               html-tables（Markdown 中的 HTML 表格与合并单元格）、
                front-matter（文件头 YAML 的拆分与字段展示）、
                list-numbers（有序列表编号写成文字 + 旧标注的挪动）
   存储与设置   db（唯一连接）、recents-db / annotations-db / path-prefixes-db、
@@ -109,7 +110,7 @@ pnpm icons         # 从 design/app-icon/icons.mjs 重新生成 App 图标与 fa
 - **改标注只走 `annotate.ts`**；打开时标注和文档**一起**进 store（`openDoc(doc, annotations)`）。导入是显式追加：提交前复检文档与渲染文本，活着的标注层按 ID 用 `addAnnotation` 补齐，不全量 `setAnnotations` 或重建实例。
 - **标注层的 `documentKey` 是 `docId#contentHash`**，只写 docId 会在文档重开后按旧偏移高亮到错的句子。
 - 内容哈希对不上的标注在打开时直接丢弃，这是有意的。
-- Markdown 的 `contentHash` 带渲染版本后缀（`annotationContentHash`）：Front Matter 文档有 `:front-matter-v1`，所有 Markdown 有 `:list-numbers-v1`，正文实际含 Obsidian 图片嵌入时另加 `:obsidian-images-v1`（放在列表后缀之后，不能走仅编号迁移）。**任何改变渲染文本（含插入文字节点）的改动都要升级或新增后缀**，否则旧偏移会静默高亮到错的句子。docId 仍只由原文 / 路径决定。
+- Markdown 的 `contentHash` 带渲染版本后缀（`annotationContentHash`）。按顺序追加 Front Matter 文档的 `:front-matter-v1`、所有 Markdown 的 `:list-numbers-v1`、正文实际渲染的 `:obsidian-images-v1` 和 `:html-tables-v1`。图片和 HTML 表格的版本须排在列表之后，避免误走仅编号迁移。**任何改变渲染文本的改动都要升级或新增后缀**，否则旧偏移会静默高亮到错的句子。docId 仍只由原文 / 路径决定。
 - 有序列表编号是正文里的真实文字（`list-numbers.ts` 的 rehype 插件），参与偏移、搜索和复制；编号成为文字之前的标注在打开时精确挪过去，不丢弃。
 - recogito 必须用 `SPANS` renderer；我们放进标注容器的层都要带 `not-annotatable`；换主题用 `setStyle()`，不要重建标注层。
 - 纯图标按钮用 `components/IconButton.tsx`，不手写裸 `<button>`。

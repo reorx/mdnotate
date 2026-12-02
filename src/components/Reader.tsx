@@ -6,6 +6,7 @@ import { createAnnotation, deleteAnnotation, moveOntoListNumbers, updateComment 
 import { convertBoxTables } from '../lib/box-table';
 import { rebaseAfterSave, useSaveShortcut } from '../lib/edit-session';
 import { splitFrontMatter } from '../lib/front-matter';
+import { remarkHtmlTables } from '../lib/html-tables';
 import { rehypeListNumbers } from '../lib/list-numbers';
 import { DEFAULT_PANEL_WIDTHS, panelWidthFromPointer, type PanelSide } from '../lib/panels';
 import { collectAnnotatableSegments, collectAnnotatableText } from '../lib/reanchor';
@@ -417,7 +418,7 @@ export function Reader() {
                   scroller no longer scrolls sideways for it — so a wide table
                   scrolls inside its own box, like `pre` always has. */}
                 <ReactMarkdown
-                  remarkPlugins={[remarkGfm, remarkObsidianImages]}
+                  remarkPlugins={[remarkGfm, remarkObsidianImages, remarkHtmlTables]}
                   rehypePlugins={[rehypeListNumbers]}
                   components={imageComponents}
                 >
