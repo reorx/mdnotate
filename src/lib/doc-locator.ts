@@ -17,7 +17,7 @@
  */
 
 import { expandHome } from './path-input';
-import { fileDocId, sshDocId } from './recent-docs';
+import { fileDocId, sshDocId, type OpenDoc } from './recent-docs';
 
 /** How a document is shown: Markdown is rendered, everything else is read as it is. */
 export type DocFormat = 'markdown' | 'text';
@@ -187,4 +187,41 @@ export function locatorDocId(locator: Locator): string {
 /** What the title bar and the Recent list call it. */
 export function locatorTitle(locator: Locator): string {
   return basename(locator.path) || formatLocator(locator);
+}
+
+/** Inspect the rendered href attribute before the webview resolves it against its own URL. */
+export function isRelativeDocumentLink(href: string): boolean {
+  return !!href && !/^(?:[/?#]|[a-z][a-z0-9+.-]*:)/i.test(href);
+}
+
+/** SSH paths can be relative to the remote home, so leading ".." must
+ * survive unless the base is absolute. */
+function siblingPath(path: string, relative: string): string {
+  const absolute = path.startsWith('/');
+  const directory = path.slice(0, path.lastIndexOf('/') + 1);
+  const segments: string[] = [];
+  for (const segment of (directory + relative).split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      if (segments.length && segments.at(-1) !== '..') {
+        segments.pop();
+        continue;
+      }
+      if (absolute) continue;
+    }
+    segments.push(segment);
+  }
+  return (absolute ? '/' : '') + segments.join('/');
+}
+
+export function resolveDocumentLink(doc: Pick<OpenDoc, 'kind' | 'source'>, href: string): Locator {
+  if (doc.kind === 'clipboard') throw new Error('Clipboard documents have no directory for relative links');
+  const relative = decodeURIComponent(href.split(/[?#]/, 1)[0]);
+  const format = docFormat(relative);
+  if (!format) throw new Error(formatError(relative));
+  if (doc.kind === 'file') return { kind: 'file', path: siblingPath(doc.source, relative), format };
+
+  const base = parseLocator(doc.source);
+  if (!base.ok) throw new Error(base.error);
+  return { ...base.locator, path: siblingPath(base.locator.path, relative), format };
 }

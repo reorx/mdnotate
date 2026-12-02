@@ -174,12 +174,20 @@ fn file_doc_id(path: &str) -> String {
 /// Where an incoming document should go.
 #[derive(Debug, PartialEq, Eq)]
 enum Target {
+    /// A reader link to a document already open preserves the target's state.
+    Focus(String),
     /// This window: the one already showing the document — where opening it
     /// again reads it afresh, so a second double-click is a refresh — or one
     /// still on the home screen, or the one a file was dropped on.
     Deliver(String),
-    /// Every window is spoken for.
+    /// Open this document in its own new window.
     Spawn,
+}
+
+enum OpenOrigin<'a> {
+    External,
+    Drop(&'a str),
+    ReaderLink,
 }
 
 /// One window, as the routing rule sees it.
@@ -196,23 +204,27 @@ struct WindowState {
 /// that "the empty one" means the one the user is looking at when more than one
 /// is empty.
 ///
-/// `dropped_on` is the window a file was dragged onto: what is dropped on a
+/// `Drop` identifies the window a file was dragged onto: what is dropped on a
 /// window opens there, whatever it was showing. Being already open wins even
 /// over that — one document, one window, is the rule the annotations depend on,
 /// since two windows on one document would write to the same rows while showing
 /// each other nothing.
-fn choose_target(windows: &[WindowState], doc_id: Option<&str>, dropped_on: Option<&str>) -> Target {
+fn choose_target(windows: &[WindowState], doc_id: Option<&str>, origin: OpenOrigin<'_>) -> Target {
     if let Some(id) = doc_id {
         if let Some(window) = windows.iter().find(|w| w.doc_id.as_deref() == Some(id)) {
-            return Target::Deliver(window.label.clone());
+            return match origin {
+                OpenOrigin::ReaderLink => Target::Focus(window.label.clone()),
+                _ => Target::Deliver(window.label.clone()),
+            };
         }
     }
-    if let Some(label) = dropped_on {
-        return Target::Deliver(label.to_string());
-    }
-    match windows.iter().find(|w| !w.occupied) {
-        Some(window) => Target::Deliver(window.label.clone()),
-        None => Target::Spawn,
+    match origin {
+        OpenOrigin::ReaderLink => Target::Spawn,
+        OpenOrigin::Drop(label) => Target::Deliver(label.to_string()),
+        OpenOrigin::External => match windows.iter().find(|w| !w.occupied) {
+            Some(window) => Target::Deliver(window.label.clone()),
+            None => Target::Spawn,
+        },
     }
 }
 
@@ -252,23 +264,43 @@ fn window_states(app: &AppHandle) -> Vec<WindowState> {
 /// `doc_id` is how the frontend will come to know the document, where that can
 /// be told from the spec alone. Without it the document cannot be recognised as
 /// already open, and gets a window of its own.
-fn open_spec(app: &AppHandle, spec: String, doc_id: Option<String>, dropped_on: Option<&str>) {
+fn open_spec(app: &AppHandle, spec: String, doc_id: Option<String>, origin: OpenOrigin<'_>) -> tauri::Result<()> {
     // Nothing can be routed before setup has built the initial window.
     if let Some(waiting) = app.state::<ColdStart>().0.lock().unwrap().as_mut() {
         waiting.push(Incoming { spec, doc_id });
-        return;
+        return Ok(());
     }
-    match choose_target(&window_states(app), doc_id.as_deref(), dropped_on) {
+    match choose_target(&window_states(app), doc_id.as_deref(), origin) {
+        Target::Focus(label) => raise(app, &label),
         Target::Deliver(label) => {
             deliver(app, &label, spec, doc_id);
             raise(app, &label);
         }
-        Target::Spawn => {
-            if let Err(e) = spawn_window(app, Some(Incoming { spec, doc_id })) {
-                eprintln!("mdnotate: could not open a window: {e}");
-            }
-        }
+        Target::Spawn => spawn_window(app, Some(Incoming { spec, doc_id }))?,
     }
+    Ok(())
+}
+
+/// The OS has no reader in which to display an open error.
+fn open_external_spec(app: &AppHandle, spec: String, doc_id: Option<String>, dropped_on: Option<&str>) {
+    let origin = dropped_on.map_or(OpenOrigin::External, OpenOrigin::Drop);
+    if let Err(error) = open_spec(app, spec, doc_id, origin) {
+        eprintln!("mdnotate: could not open a window: {error}");
+    }
+}
+
+/// The frontend has already resolved the relative URL on its source host.
+/// A local target also needs its filesystem identity so symlinks match Finder
+/// opens. Keep the original spec for reading (its extension selects the format).
+#[tauri::command]
+fn open_document_link(app: AppHandle, spec: String, doc_id: String) -> Result<(), String> {
+    let id = if Path::new(&spec).is_absolute() {
+        let path = Path::new(&spec).canonicalize().map_err(|e| format!("Cannot open {spec}: {e}"))?;
+        file_doc_id(&path.to_string_lossy())
+    } else {
+        doc_id
+    };
+    open_spec(&app, spec, Some(id), OpenOrigin::ReaderLink).map_err(|e| e.to_string())
 }
 
 /// Hand a document to a window that already exists. One whose webview is still
@@ -466,7 +498,7 @@ fn cancel_quit(state: tauri::State<'_, Quitting>) {
 fn open_path(app: &AppHandle, path: &Path, dropped_on: Option<&str>) {
     if let Some(resolved) = resolve_openable_path(path) {
         let doc_id = file_doc_id(&resolved);
-        open_spec(app, resolved, Some(doc_id), dropped_on);
+        open_external_spec(app, resolved, Some(doc_id), dropped_on);
     }
 }
 
@@ -475,7 +507,7 @@ fn open_path(app: &AppHandle, path: &Path, dropped_on: Option<&str>) {
 fn open_argument(app: &AppHandle, arg: &str, cwd: &Path) {
     // A scheme is case-insensitive, and a link typed by hand may not be lowercase.
     if arg.len() >= 11 && arg[..11].eq_ignore_ascii_case("mdnotate://") {
-        open_spec(app, arg.to_string(), None, None);
+        open_external_spec(app, arg.to_string(), None, None);
         return;
     }
     let path = Path::new(arg);
@@ -801,7 +833,7 @@ fn start_window_drag(window: tauri::Window) -> Result<(), String> {
 mod tests {
     use super::{
         choose_target, modified_millis, spawn_entry, write_conflicts, write_local_file, Incoming, Target, WindowState,
-        WriteOutcome,
+        OpenOrigin, WriteOutcome,
     };
 
     /// A save is refused only when the file carries a modification time and it
@@ -901,6 +933,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn reader_links_spawn_even_with_an_empty_window_and_only_focus_an_existing_target() {
+        let windows = [window("main", Some("file:/source.md")), window("doc-1", None)];
+        assert_eq!(choose_target(&windows, Some("file:/next.md"), OpenOrigin::ReaderLink), Target::Spawn);
+        assert_eq!(
+            choose_target(&windows, Some("file:/source.md"), OpenOrigin::ReaderLink),
+            Target::Focus("main".into())
+        );
+        let windows = [window("doc-2", Some("ssh:host:next.md"))];
+        assert_eq!(
+            choose_target(&windows, Some("ssh:host:next.md"), OpenOrigin::ReaderLink),
+            Target::Focus("doc-2".into())
+        );
+    }
+
     /// A window still on the home screen, which is what a cold start leaves
     /// behind: filling it is what keeps a double-clicked file from arriving
     /// next to an empty window rather than in it.
@@ -908,7 +955,7 @@ mod tests {
     fn an_empty_window_takes_the_document() {
         let windows = [window("main", None)];
         assert_eq!(
-            choose_target(&windows, Some("file:/a.md"), None),
+            choose_target(&windows, Some("file:/a.md"), OpenOrigin::External),
             Target::Deliver("main".into())
         );
     }
@@ -917,7 +964,7 @@ mod tests {
     fn the_frontmost_empty_window_takes_it() {
         let windows = [window("doc-2", None), window("main", None)];
         assert_eq!(
-            choose_target(&windows, Some("file:/a.md"), None),
+            choose_target(&windows, Some("file:/a.md"), OpenOrigin::External),
             Target::Deliver("doc-2".into())
         );
     }
@@ -928,7 +975,7 @@ mod tests {
     fn a_document_already_open_goes_back_to_its_own_window() {
         let windows = [window("main", Some("file:/a.md")), window("doc-1", Some("file:/b.md"))];
         assert_eq!(
-            choose_target(&windows, Some("file:/b.md"), None),
+            choose_target(&windows, Some("file:/b.md"), OpenOrigin::External),
             Target::Deliver("doc-1".into())
         );
     }
@@ -936,12 +983,12 @@ mod tests {
     #[test]
     fn a_window_reading_something_else_is_left_alone() {
         let windows = [window("main", Some("file:/a.md"))];
-        assert_eq!(choose_target(&windows, Some("file:/b.md"), None), Target::Spawn);
+        assert_eq!(choose_target(&windows, Some("file:/b.md"), OpenOrigin::External), Target::Spawn);
     }
 
     #[test]
     fn no_windows_at_all_means_a_new_one() {
-        assert_eq!(choose_target(&[], Some("file:/a.md"), None), Target::Spawn);
+        assert_eq!(choose_target(&[], Some("file:/a.md"), OpenOrigin::External), Target::Spawn);
     }
 
     /// A link and a remote path have no id until they have been read, so they
@@ -950,13 +997,13 @@ mod tests {
     #[test]
     fn an_unrecognisable_document_still_gets_its_own_window() {
         let windows = [window("main", Some("file:/a.md"))];
-        assert_eq!(choose_target(&windows, None, None), Target::Spawn);
+        assert_eq!(choose_target(&windows, None, OpenOrigin::External), Target::Spawn);
     }
 
     #[test]
     fn an_unrecognisable_document_takes_an_empty_window() {
         let windows = [window("main", None)];
-        assert_eq!(choose_target(&windows, None, None), Target::Deliver("main".into()));
+        assert_eq!(choose_target(&windows, None, OpenOrigin::External), Target::Deliver("main".into()));
     }
 
     /// Until its window has read it, a document on its way has no id — but the
@@ -968,14 +1015,14 @@ mod tests {
             doc_id: None,
             occupied: true,
         }];
-        assert_eq!(choose_target(&windows, Some("file:/a.md"), None), Target::Spawn);
+        assert_eq!(choose_target(&windows, Some("file:/a.md"), OpenOrigin::External), Target::Spawn);
     }
 
     #[test]
     fn a_drop_opens_in_the_window_it_landed_on() {
         let windows = [window("main", Some("file:/a.md")), window("doc-1", None)];
         assert_eq!(
-            choose_target(&windows, Some("file:/b.md"), Some("main")),
+            choose_target(&windows, Some("file:/b.md"), OpenOrigin::Drop("main")),
             Target::Deliver("main".into())
         );
     }
@@ -987,7 +1034,7 @@ mod tests {
     fn a_drop_goes_to_the_window_that_already_has_it() {
         let windows = [window("main", None), window("doc-1", Some("file:/b.md"))];
         assert_eq!(
-            choose_target(&windows, Some("file:/b.md"), Some("main")),
+            choose_target(&windows, Some("file:/b.md"), OpenOrigin::Drop("main")),
             Target::Deliver("doc-1".into())
         );
     }
@@ -999,7 +1046,7 @@ mod tests {
     fn a_window_opened_from_the_menu_is_where_the_next_document_goes() {
         let windows = [window("doc-1", None), window("main", Some("file:/a.md"))];
         assert_eq!(
-            choose_target(&windows, Some("file:/b.md"), None),
+            choose_target(&windows, Some("file:/b.md"), OpenOrigin::External),
             Target::Deliver("doc-1".into())
         );
     }
@@ -1072,6 +1119,7 @@ pub fn run() {
             images::resolve_doc_images,
             images::read_doc_image,
             read_local_file,
+            open_document_link,
             read_remote_file,
             write_local_file,
             cancel_quit,
@@ -1124,7 +1172,7 @@ pub fn run() {
             // Ready can finally be routed into it instead of a second window.
             let waiting = app.state::<ColdStart>().0.lock().unwrap().take();
             for doc in waiting.unwrap_or_default() {
-                open_spec(app.handle(), doc.spec, doc.doc_id, None);
+                open_external_spec(app.handle(), doc.spec, doc.doc_id, None);
             }
             Ok(())
         })
@@ -1141,7 +1189,7 @@ pub fn run() {
             for url in urls {
                 match url.to_file_path() {
                     Ok(path) => open_path(_app_handle, &path, None),
-                    Err(_) => open_spec(_app_handle, url.as_str().to_string(), None, None),
+                    Err(_) => open_external_spec(_app_handle, url.as_str().to_string(), None, None),
                 }
             }
         }

@@ -9,6 +9,7 @@ import {
   locatorTitle,
   needsHome,
   parseLocator,
+  resolveDocumentLink,
   OPENABLE_EXTENSIONS,
   type Locator,
 } from './doc-locator';
@@ -179,6 +180,14 @@ export async function openSpec(input: string): Promise<void> {
   const result = parseLocator(input, home);
   if (!result.ok) throw new Error(result.error);
   await openLocator(result.locator);
+}
+
+/** The receiving window opens the spec through its normal listener. Focusing
+ * an existing window must leave both its reader and its editor alone. */
+export async function openDocumentLink(doc: OpenDoc, href: string): Promise<void> {
+  const locator = resolveDocumentLink(doc, href);
+  if (!isTauri) throw new Error('Open relative document links in the desktop app');
+  await invoke('open_document_link', { spec: formatLocator(locator), docId: locatorDocId(locator) });
 }
 
 export async function openFileDialog(): Promise<void> {
