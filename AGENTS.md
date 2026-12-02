@@ -80,7 +80,7 @@ pnpm icons         # 从 design/app-icon/icons.mjs 重新生成 App 图标与 fa
 - **传递的是 spec，不是路径**：绝对路径、`host:path`、或整条 `mdnotate://open?path=…` 链接。语法只在 `doc-locator.ts` 实现，Rust 不解析链接。链接的路径必须走 query 参数。
 - **往窗口发事件用 `emit_to`，不用 `emit`。** 广播会让每个窗口都换文档 / 都弹面板。
 - **前端先注册 listener，再 drain pending。**
-- **一个文档一个窗口**（`choose_target()`）：已开着的送回原窗口并重读；停在首页的空窗口就地填入；否则开新窗口 `doc-N`。窗口内的入口一律原地替换。
+- **一个文档一个窗口**（`choose_target()`）：外部打开会重读已有文档、填入空窗口或新建 `doc-N`。正文相对链接第一次新建窗口，再次点击只聚焦目标窗口，保留阅读和编辑状态。Recent、⌘O、路径框和剪切板仍在当前窗口打开。
 - **main 是 `create: false`、由 setup 自己建，所有窗口都经 `build_window()`**。删除 `create: false` 会重复建 main、令 setup 报错；绕过 `build_window()` 则不会应用记住的 frame。
 - **⌘N 开出的空窗口不能标 `taken`**，否则下一篇文档会另开窗口而不是填进去。
 - **打开失败也要 `announceDoc()`**：窗口在路由那一刻就被标成装着该文档了。

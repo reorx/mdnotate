@@ -4,6 +4,8 @@ import remarkGfm from 'remark-gfm';
 import { useAppStore } from '../store';
 import { createAnnotation, deleteAnnotation, moveOntoListNumbers, updateComment } from '../lib/annotate';
 import { convertBoxTables } from '../lib/box-table';
+import { isRelativeDocumentLink } from '../lib/doc-locator';
+import { openDocumentLink } from '../lib/open-doc';
 import { rebaseAfterSave, useSaveShortcut } from '../lib/edit-session';
 import { splitFrontMatter } from '../lib/front-matter';
 import { remarkHtmlTables } from '../lib/html-tables';
@@ -117,8 +119,19 @@ export function Reader() {
     setImageSession({ doc, session });
     return () => session.dispose();
   }, [doc]);
-  const imageComponents = useMemo<Components>(
+  const markdownComponents = useMemo<Components>(
     () => ({
+      a: ({ node: _node, href, ...props }) => (
+        <a
+          {...props}
+          href={href}
+          onClick={(event) => {
+            if (event.defaultPrevented || !doc || !href || !isRelativeDocumentLink(href)) return;
+            event.preventDefault();
+            openDocumentLink(doc, href).catch((error) => useAppStore.getState().setError(String(error)));
+          }}
+        />
+      ),
       img: ({ node, src, alt, width, height }) => (
         <DocImage
           src={src}
@@ -420,7 +433,7 @@ export function Reader() {
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm, remarkObsidianImages, remarkHtmlTables]}
                   rehypePlugins={[rehypeListNumbers]}
-                  components={imageComponents}
+                  components={markdownComponents}
                 >
                   {renderedMarkdown}
                 </ReactMarkdown>
