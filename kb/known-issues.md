@@ -20,3 +20,15 @@
 - 记录：2026-11-01（Obsidian 图片验收，macOS 26.7.1，截图 `tmp/2026-11-01-obsidian-images/tauri-narrow.png`）
 - 窗口缩至允许的 600px 时，居中标题 `test.md` 与 Edit 按钮重叠。两侧栏全开还会把正文压得很窄；图片仍在正文列内正确缩放，无页面横向溢出。
 - 处理方向：给顶栏标题与操作区明确的可用宽度约束，并考虑窄窗口侧栏的收起策略。
+
+## 标注：划词松手在 mermaid 图上时，引用末尾多一个换行
+
+- 记录：2026-12-11（mermaid 支持的独立验收，`tmp/2026-12-11-mermaid/verify/report.md`）
+- 引用文本末尾带 `\n`，默认模板导出会多出一行空的 `> `。
+- 处理方向：`annotations.ts` 的 `passageOf` 忽略纯空白的段。
+
+## 标注：跨过加载中或加载失败的图片划词，图片状态文字也被涂黄
+
+- 记录：2026-12-11（同上，`verify/` 下的 `image-highlight-rest.png`）
+- 标注库对范围内每个文本节点取矩形，`not-annotatable` 里的也算，`Image unavailable: …` 因此被高亮。加载成功的图片没有文字，不受影响。
+- 处理方向：状态文字改用 CSS `::before` 显示，做法同 mermaid 图块。

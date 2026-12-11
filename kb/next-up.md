@@ -9,7 +9,7 @@
 
 ## 用户方便在 Tauri 里实机操作时
 
-- **Mermaid 图块的 WKWebView 交互补验**（浏览器模式已全部验过；原生窗口只验了画图、中文清晰度、尺寸、超宽框、错误块与深色，当时 `agent-desktop` 的点击一直报 `STALE_REF`，没抢焦点去点）：`pnpm tauri dev` 打开 `tmp/2026-12-11-mermaid/sample.full.md`。① 点「Source / Diagram」能切换；② 图下方划词高亮位置正确，切换后仍对齐；③ ⌘F 搜 `classDiagram`，源码自动展开并滚到命中处（WebKit 没有滚动锚定，重点看位置）；④ 在源码里高亮一处、切回图、滚远后点右侧标注，应展开并滚到；⑤ 设置里切浅色，图跟着重画。
+- **Mermaid 图块的实体鼠标键盘补验**（WKWebView 里切换、划词、⌘F、侧栏跳转、换主题都已用脚本事件验过，只差真实输入）：打开一份带 mermaid 图的文档，用鼠标点 Source / Diagram，从正文划过图块划词，按 ⌘F 搜一个只在图源码里的词。
   → 结果记到 `kb/docs/reader-ui.md`「Mermaid 图表」一节；发现的问题进 `kb/known-issues.md`
 - **窗口 frame 的冷启动补验（正式版）**：本机已在 2026-11-17 随 0.16.0 升级（含 0.15.0 的窗口 frame 功能；dev 实机已全部通过）。待补：`open -a /Applications/mdnotate.app <file.md>` 确认冷启动只有一个文档窗口，移动缩放后退出重开能恢复，最后把 app 开回来。
   → 结果记到 `kb/sessions/2026-11-09-window-frame.md`；dmg、Homebrew 缓存、脚本与验收材料已准备在 `tmp/2026-11-09-window-frame/`
