@@ -358,3 +358,66 @@ html ::selection {
   overflow-wrap: break-word;
   tab-size: 4;
 }
+
+/* A mermaid block: a switch, the drawn diagram, and the code block it came
+   from (see components/MermaidBlock.tsx). */
+.prose-dense .mermaid-block {
+  margin: 0.55em 0;
+}
+.prose-dense .mermaid-block > pre {
+  margin: 0;
+}
+.mermaid-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 0.25em;
+  font-size: 11px;
+  line-height: 1.5;
+  user-select: none;
+}
+.mermaid-modes {
+  display: flex;
+  gap: 2px;
+}
+.mermaid-modes button {
+  border-radius: 4px;
+  padding: 1px 7px;
+  color: var(--color-neutral-500);
+}
+.mermaid-modes button:hover {
+  color: var(--color-neutral-800);
+}
+.mermaid-modes button[aria-pressed='true'] {
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-800);
+}
+.mermaid-modes button::before,
+.mermaid-label::before {
+  content: attr(data-label);
+}
+.mermaid-error {
+  margin-right: auto;
+  color: var(--color-red-600);
+  overflow-wrap: anywhere;
+}
+/* A diagram too wide to shrink into the column scrolls here, not the page. */
+.mermaid-diagram {
+  overflow-x: auto;
+  border: 1px solid var(--prose-pre-border);
+  border-radius: 5px;
+  padding: 0.6em 0.8em;
+}
+.prose-dense .mermaid-diagram img {
+  display: block;
+  height: auto;
+  margin: 0 auto;
+}
+/* Where mermaid measures a diagram while drawing it: laid out, never seen. */
+.mermaid-render-host {
+  position: absolute;
+  top: 0;
+  left: -100000px;
+  width: 800px;
+  visibility: hidden;
+}

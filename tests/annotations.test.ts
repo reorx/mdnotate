@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   annotationPreview,
   annotationsToMarkdown,
+  fromRecogitoAnnotation,
   removeAnnotation,
   setAnnotationComment,
   sortAnnotations,
@@ -197,5 +198,30 @@ describe('annotationPreview', () => {
 
   it('returns an empty string for whitespace only', () => {
     expect(annotationPreview('   \n\t ')).toBe('');
+  });
+});
+
+describe('a selection the library cut into pieces', () => {
+  // The library splits a selection around anything not annotatable: the switch
+  // and the picture of a mermaid block, an image.
+  const text = 'before\ncode\nafter, and elsewhere';
+  const piece = (start: number, end: number) => ({ quote: text.slice(start, end), start, end });
+  const draft = (...selector: { quote: string; start: number; end: number }[]) => ({
+    id: 'a',
+    bodies: [],
+    target: { annotation: 'a', selector },
+  });
+  const stored = (...selector: { quote: string; start: number; end: number }[]) => {
+    const annotation = fromRecogitoAnnotation(draft(...selector) as never, 1, text);
+    return annotation && [annotation.start, annotation.end, annotation.quote];
+  };
+
+  it('is one annotation when nothing but whitespace lies between them', () => {
+    expect(stored(piece(0, 6), piece(7, 11), piece(12, 17))).toEqual([0, 17, 'before\ncode\nafter']);
+    expect(stored(piece(7, 11), piece(0, 7))).toEqual([0, 11, 'before\ncode']);
+  });
+
+  it('keeps to the first passage when words lie between them', () => {
+    expect(stored(piece(0, 6), piece(23, 32))).toEqual([0, 6, 'before']);
   });
 });

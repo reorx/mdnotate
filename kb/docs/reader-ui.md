@@ -1,6 +1,6 @@
 ---
 created: 2026-09-28
-updated: 2026-12-02
+updated: 2026-12-11
 tags:
   - reader
   - layout
@@ -53,6 +53,26 @@ Markdown 文件开头用 `---` 包裹的 YAML 在正文顶部按字段列表显�
 OCR 导出的 Markdown 常用 HTML 表格表达跨行和跨列。阅读器保留表头、行组、空单元格、`rowspan` 和 `colspan`，窄窗口里沿用 GFM 表格的横向滚动容器。可以在单元格里查找、划词和写评论。源码视图、编辑器和复制原文保留输入文件里的标签。
 
 `html-tables.ts` 在 Markdown 识别出的块级 HTML 中查找闭合的表格，使用 parse5 解析，再按允许列表构建渲染节点。单元格支持换行和常用文字格式，链接只显示文字，事件和内联样式不进入 DOM。围栏和缩进代码块里的示例按代码展示。
+
+## Mermaid 图表
+
+语言为 `mermaid` 的围栏代码块默认画成图，右上角可切到源码。引用块、列表里的一样处理；纯文本、源码视图和编辑器不画。
+
+**源码文字一直在页面里**，画图时只是 `hidden`。标注偏移数的是它，删掉就会让之后的标注全部错位，也没法引用某一行，所以不升级 `contentHash`。`pre` 与它的文本节点和不画图时是同一个，外面加的东西全部 `not-annotatable`。
+
+- **图是 `<img>`（SVG data URL），不是内联 SVG。** 文档可能来自 ssh、剪切板、链接，而 webview 能调 SQL 和读文件命令。`<img>` 里脚本不执行、样式不外泄，SVG 里的标签文字也不会变成可标注的文本节点。mermaid 返回的是 HTML 序列化结果且宽度为 `100%`，`toDiagramImage` 重新序列化成合法 XML 并写上固定尺寸。
+- **配置**（`mermaid.ts`）：`securityLevel: 'strict'`、`htmlLabels: false`（`<img>` 里的 `<foreignObject>` 在 WebKit 上不可靠）。`secure` 列出文档自己的 `%%{init}%%` / front matter 不能改的项：安全级别、一切自由 CSS（mermaid 先在活页面里排版再交出 SVG）、HTML 标签和主题。主题跟随阅读器。
+- mermaid 第一次遇到图才 `import()`，是独立 chunk；配置是全局的，所以一次只画一张。画图用屏幕外的临时容器，成败都移除。
+- 语法错误或加载失败：显示源码和一行错误，其余正文不受影响。
+- 超宽的图先缩到正文列内，最多缩到 60%，再窄就在自己的框里横向滚动。
+
+**图块里不能有任何文本节点。** 标注库画高亮时对范围内每个文本节点取矩形，`not-annotatable` 的也算：一条跨过图块的标注会把按钮文字涂黄。按钮和状态文字用 `data-label` 经 CSS `::before` 显示，名字走 `aria-label`。
+
+**要看隐藏的源码时先展开**（`mermaid-reveal.ts`）。块带 `data-source-hidden`，⌘F 命中、侧栏跳转派发一个 DOM 事件，块**同步**改好 DOM（显示 `pre`、收起图），调用方紧接着量位置。不能等 React 渲染；图不一起收起的话量到的位置随后会移动，WebKit 没有滚动锚定。侧栏跳到刚展开的源码时由 `Reader` 自己滚：标注库还没重新量过这条高亮，它的 `scrollIntoView` 会抛异常。
+
+打开时已含标注的块直接显示源码；之后新划的标注不改变显示模式。标注库只在容器尺寸变化时重新量高亮，所以切换模式后派发一次 `resize`。
+
+库会在 `not-annotatable` 元素处把选区切成几段。`fromRecogitoAnnotation` 把中间只隔空白的几段合成一条，跨过图块（或图片）划词因此仍是一条完整标注。
 
 ## Obsidian 图片与本地附件
 
@@ -183,6 +203,7 @@ Edit 按钮把正文换成代码编辑器，行为与规则在 `editing.md`。�
 - `src/lib/front-matter.ts`、`src/components/FrontMatter.tsx` —— YAML 文件头的识别、解析与展示
 - `src/lib/list-numbers.ts`、`App.css` 的 `.list-number` —— 有序列表编号写成文字（`tests/list-numbers.test.tsx`）
 - `src/lib/panels.ts` —— 侧栏宽度的默认值与范围
+- `src/components/MermaidBlock.tsx`、`src/lib/mermaid.ts`（纯规则）、`mermaid-render.ts`（画图）、`mermaid-reveal.ts`（展开隐藏源码）；`tests/mermaid.test.ts`、`tests/mermaid.dom.test.tsx`
 - `src/lib/search.ts`（纯规则）、`src/lib/use-doc-search.ts`（DOM 那半）、`src/lib/find-painter.ts`、`src/find-highlight.css`
 - `src/lib/use-select-all.ts`
 - `src/lib/keys.ts`、`src/main.tsx`（`watchComposition()`）；`tests/keys.test.ts` 与 `tests/ime-keys.dom.test.tsx`

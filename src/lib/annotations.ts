@@ -50,8 +50,32 @@ export function toRecogitoAnnotation(annotation: Annotation): TextAnnotation {
   };
 }
 
-export function fromRecogitoAnnotation(annotation: TextAnnotation, now: number): Annotation | null {
-  const selector = annotation.target.selector.find((s) => typeof s.start === 'number' && typeof s.end === 'number');
+type Passage = { quote: string; start: number; end: number };
+
+/**
+ * One passage out of what the library hands back. It cuts a selection at every
+ * element that is not annotatable (an image, the switch and picture of a
+ * mermaid block), one selector per piece. Those elements hold no counted text,
+ * so the pieces are one passage whenever only whitespace lies between them;
+ * pieces with words between them were picked separately, and the first stands.
+ */
+function passageOf(selectors: Passage[], text: string | undefined): Passage | null {
+  const [first, ...rest] = [...selectors].sort((a, b) => a.start - b.start);
+  if (!first || text === undefined) return first ?? null;
+  let end = first.end;
+  for (const next of rest) {
+    if (text.slice(end, next.start).trim() !== '') break;
+    end = Math.max(end, next.end);
+  }
+  return end === first.end ? first : { quote: text.slice(first.start, end), start: first.start, end };
+}
+
+/** `text` is what offsets are counted in; without it only the first piece of a cut selection is kept. */
+export function fromRecogitoAnnotation(annotation: TextAnnotation, now: number, text?: string): Annotation | null {
+  const selector = passageOf(
+    annotation.target.selector.filter((s) => typeof s.start === 'number' && typeof s.end === 'number'),
+    text,
+  );
   if (!selector) return null;
   const comment = annotation.bodies.find((b) => b.purpose === COMMENT_PURPOSE)?.value ?? null;
   return {

@@ -11,6 +11,7 @@ import {
   type TextSegment,
 } from './search';
 import { createFindPainter, type FindPainter } from './find-painter';
+import { rectOfRange, revealSource } from './mermaid-reveal';
 import { NOT_ANNOTATABLE_CLASS } from './use-text-annotator';
 
 /**
@@ -148,7 +149,7 @@ function firstVisible(ranges: Range[], top: number): number {
   let hi = ranges.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (ranges[mid].getBoundingClientRect().top < top) lo = mid + 1;
+    if (rectOfRange(ranges[mid]).top < top) lo = mid + 1;
     else hi = mid;
   }
   // Everything is behind us: come round to the top, as the ∧ ∨ buttons do.
@@ -239,6 +240,8 @@ export function useDocSearch({ containerRef, scrollRef, revision, enabled, onTak
   const reveal = (range: Range) => {
     const scroller = scrollRef.current;
     if (!scroller) return;
+    // A match in a mermaid block's source brings the source up to be seen.
+    revealSource(range.startContainer);
     const rect = range.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) return;
     const view = scroller.getBoundingClientRect();

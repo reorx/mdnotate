@@ -8,6 +8,7 @@ import {
 import '@recogito/text-annotator/text-annotator.css';
 import { commentMarkers, sameMarkers, type CommentMarker, type MarkerRect } from './annotation-markers';
 import { fromRecogitoAnnotation, toRecogitoAnnotation, type Annotation } from './annotations';
+import { collectAnnotatableText } from './reanchor';
 import type { PopupAnchor, PopupBounds } from './popup-position';
 import type { ResolvedTheme } from './theme';
 
@@ -292,7 +293,10 @@ export function useTextAnnotator({
     // Re-read the draft: the user may have adjusted the selection after the
     // popup opened.
     const draft = anno.getAnnotationById(current.draftId);
-    const created = draft ? fromRecogitoAnnotation(draft, Date.now()) : null;
+    // A selection running past a diagram or an image comes back in pieces.
+    const cut = !!draft && draft.target.selector.length > 1;
+    const text = cut && containerRef.current ? collectAnnotatableText(containerRef.current) : undefined;
+    const created = draft ? fromRecogitoAnnotation(draft, Date.now(), text) : null;
     setPopupState(null);
     if (!created) {
       if (draft) anno.removeAnnotation(draft.id);
@@ -300,7 +304,8 @@ export function useTextAnnotator({
       return null;
     }
     const annotation: Annotation = { ...created, comment };
-    if (comment !== null) anno.updateAnnotation(toRecogitoAnnotation(annotation));
+    // The live copy has to match what is stored: the comment, and one passage.
+    if (comment !== null || cut) anno.updateAnnotation(toRecogitoAnnotation(annotation));
     onCreate(annotation);
     anno.cancelSelected();
     return annotation;

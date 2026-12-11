@@ -26,7 +26,8 @@ src/lib/          纯逻辑 + hook，按主题：
                box-table（CLI 框线表格 → GFM 表格，只喂渲染器、不动 store）、
                html-tables（Markdown 中的 HTML 表格与合并单元格）、
                front-matter（文件头 YAML 的拆分与字段展示）、
-               list-numbers（有序列表编号写成文字 + 旧标注的挪动）
+               list-numbers（有序列表编号写成文字 + 旧标注的挪动）、
+               mermaid（图表规则）+ mermaid-render（画成 <img>）+ mermaid-reveal（展开隐藏的源码）
   存储与设置   db（唯一连接）、recents-db / annotations-db / path-prefixes-db、
                settings、theme、typography
   其它         default-app、cli-install、tauri-env、sample-doc
@@ -35,6 +36,7 @@ src/components/   Home 与它的卡片（OpenFileCard / ClipboardCard / DefaultA
                   OpenDialog、RecentList、Reader（正文 + 两侧栏）、Toc、AnnotationList、
                   AnnotationPopup、CommentEditor（弹窗与侧栏共用的评论框）、IconButton、
                   CommentMarkers、CodeEditor、FindBar、StatusBar、DocTitle、
+                  MermaidBlock（mermaid 代码块的图 / 源码）、
                   ExportView、ExportCopyButton（顶栏一键导出并复制）、SettingsView、FrontMatter（正文顶部的元数据字段列表）
 src/store.ts      zustand 全局状态，每个窗口一份
 src/App.css       样式与深色调色板；find-highlight.css 单独装 ::highlight() 规则
@@ -134,6 +136,7 @@ pnpm icons         # 从 design/app-icon/icons.mjs 重新生成 App 图标与 fa
 - **`main.tsx` 里的 `watchComposition()` 不能删。** 删了真机上中文输入就坏，而测试依然全绿。
 - **Reader 从不卸载**，其它视图是盖在上面的不透明层。所以 document 级快捷键要自己判断 `enabled`（`view === 'reader' && !openDialog`）。
 - Reader 根节点的 `relative z-0` 和 `min-w-0` 都是必需的；正文不许横向滚动，超宽内容自己内部滚。
+- **Mermaid 图画在源码旁边，不替换源码**：`pre` 的文本节点原样留在 DOM；图块新增的元素全部 `not-annotatable` 且**不含任何文本节点**（跨过它的高亮会把文字涂黄）。文档不可信：图只用 `<img>` 显示，`securityLevel: 'strict'`。要定位到正文某处的新功能，先经 `mermaid-reveal.ts` 展开隐藏源码。`components` 里的 `pre` 必须是模块级组件，否则代码块会重挂载、高亮失效。
 - **图片状态始终放在 `not-annotatable` 子树内**，加载/失败不能改变标注偏移。Obsidian 语法在 `obsidian-images.ts`，本地批量定位与二进制读取在 `src-tauri/src/images.rs`，文档级 Blob 生命周期在 `doc-image.ts`；查找优先级与范围见 `kb/docs/reader-ui.md`。
 - **⌘F 用 CSS Custom Highlight API**，且只经 `find-painter.ts`：高亮对象只 `set()` 一次，之后只 `clear()` / `add()`，绝不 `delete()` 或重新 `set()`（WebKit 不重绘）。`::highlight()` 规则只能放在 `find-highlight.css`。
 - **⌘A 是自己实现的**，在 capture 阶段拦（库也绑了 ⌘A，会把整篇建成标注）。

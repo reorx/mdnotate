@@ -10,6 +10,7 @@ import { rebaseAfterSave, useSaveShortcut } from '../lib/edit-session';
 import { splitFrontMatter } from '../lib/front-matter';
 import { remarkHtmlTables } from '../lib/html-tables';
 import { rehypeListNumbers } from '../lib/list-numbers';
+import { revealAnnotation } from '../lib/mermaid-reveal';
 import { DEFAULT_PANEL_WIDTHS, panelWidthFromPointer, type PanelSide } from '../lib/panels';
 import { collectAnnotatableSegments, collectAnnotatableText } from '../lib/reanchor';
 import { preListNumbersHash } from '../lib/recent-docs';
@@ -27,6 +28,7 @@ import { FindBar } from './FindBar';
 import { FrontMatter } from './FrontMatter';
 import { StatusBar } from './StatusBar';
 import { DocImage } from './DocImage';
+import { MarkdownPre } from './MermaidBlock';
 import { createImageSession, type ImageSession } from '../lib/doc-image';
 import { remarkObsidianImages } from '../lib/obsidian-images';
 import { isTauri } from '../lib/tauri-env';
@@ -149,6 +151,8 @@ export function Reader() {
           <table {...props} />
         </div>
       ),
+      // Mermaid blocks are drawn; every other `<pre>` is rendered as it was.
+      pre: MarkdownPre,
     }),
     [doc, imageSession],
   );
@@ -346,7 +350,18 @@ export function Reader() {
   };
 
   const jumpToAnnotation = (id: string) => {
-    annotator.scrollToAnnotation(id);
+    const container = annotator.containerRef.current;
+    const scroller = scrollRef.current;
+    const target = annotations.find((a) => a.id === id);
+    const revealed = container && target ? revealAnnotation(container, target.start, target.end) : null;
+    if (revealed && scroller) {
+      // The annotation was in source behind a diagram, now shown.
+      const view = scroller.getBoundingClientRect();
+      const top = revealed.getBoundingClientRect().top - view.top - view.height / 2;
+      scroller.scrollBy({ top, behavior: 'smooth' });
+    } else {
+      annotator.scrollToAnnotation(id);
+    }
     setPickedAnnotationId(id);
   };
 
