@@ -2,6 +2,11 @@
 
 > 接下来要做的事，按时间排。做完一项就删掉，结果记到条目指定的 kb 文档，这里不留记录。
 
+## 用户退出正在运行的 mdnotate 后
+
+- **本机升级到 0.19.0**（2026-12-11）：Release 与 cask 已就绪，dmg 的签名、公证票据、Gatekeeper 检查全过；本机还是 0.18.0，因为正式版开着文档，要用户自己 ⌘Q。退出后按 `kb/docs/release.md`「升级本机安装」升级并核对，再用 `open -g -a /Applications/mdnotate.app tmp/2026-12-11-mermaid/pkgtest/diagrams.md` 确认图能画出（换了 identifier 的本地打包版已验过）。
+  → 做完删掉本条
+
 ## 屏幕可截图、用户方便时
 
 - **0.16.0 一键 Export and Copy 的原生实机补验**（2026-11-17）：0.16.0 已发布并升级本机（`/Applications/mdnotate.app`），浏览器模式已验，原生窗口里的点击还没验——当时显示器不可截图（`screencapture` 报 `could not create image from display`，`wake-screen` 卡住不返回），没法驱动窗口。做法：先 `pbpaste > 备份`，用独立 HOME 启动安装版（`HOME=<临时目录> /Applications/mdnotate.app/Contents/MacOS/mdnotate <测试.md>`，不碰真实库）划一个词加评论，点顶栏 Export and Copy，`pbpaste` 应与侧栏 Export 页面内容一致，再还原剪贴板。写剪贴板走的是与旧 Export 页「Copy」同一个 `writeClipboardText`（Tauri clipboard-manager，权限早已在 capabilities 里），风险低。
