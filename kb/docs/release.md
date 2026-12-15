@@ -90,6 +90,8 @@ job 排队约 15 分钟后被取消、没有任何 step 跑过，annotation 为 
 
 > v0.19.0 的实际经过：2026-12-11 推 tag，workflow 约 9 分钟一次成功；cask 与 dmg 的 sha256 一致，`codesign`、`spctl`、`syspolicy_check`、`stapler validate` 全过，内嵌 CLI 为 universal。本机正式版当时开着文档，用户确认没在编辑（窗口是阅读视图、没有 Edit 之外的未保存状态）并授权代退，用 `osascript -e 'tell application "mdnotate" to quit'` 正常退出，随后 `brew upgrade` 成功。两个可复用的做法：① 验升级后的签名版能否画图，用 `HOME=<临时目录> /Applications/mdnotate.app/Contents/MacOS/mdnotate` 起实例，不污染真实 Recent；② 直接执行二进制冷启动时 argv 里的文件不会被打开，要再执行一次同样命令（单实例转发）才打开。检查日志在 `tmp/2026-12-11-mermaid/release/`。
 
+> v0.19.1 的实际经过：2026-12-16 把 4 个修复（引用首尾空白与换行、跨加载中/失败图片划词、flowchart 图片节点）发为 patch 版本。本地预检（562 个测试 + `pnpm build`；无 Rust 改动，跳过 cargo）后 bump、推 master 与 tag；workflow 约 20 分钟成功（macOS runner 排队较久），Release、cask（sha256 与 dmg 一致，`brew fetch` 通过）都对上。先把 dmg 挂载、复制 app 到 `tmp/` 评估，再升级本机：`codesign`、`spctl`（Notarized Developer ID）、`stapler validate`、`syspolicy_check distribution` 全过，包内 CLI 为 `mdnotate 0.19.1`、universal。退出旧版前用 System Events / CGWindowList 确认没有文档窗口（`osascript` quit 绕过保存确认，所以必须先确认没有编辑中的窗口），再 `osascript` quit、`pgrep` 确认进程消失后 `brew upgrade`。用 `HOME=<临时目录>` 起签名版并打开带 flowchart 图片节点的文档，窗口正常打开；但本机没给终端屏幕录制 / 辅助功能权限，`screencapture` 与 System Events 都读不到窗口内容，所以「图确实画出来了」没能在签名版上亲眼确认（由 `tests/mermaid-images.dom.test.ts` 覆盖）。
+
 ## 相关文件
 
 - [项目发布 SOP](../../.claude/skills/release/SKILL.md)
