@@ -1,4 +1,11 @@
-/** Image status belongs outside annotatable text for every loading outcome. */
+/**
+ * Image status belongs outside annotatable text for every loading outcome.
+ *
+ * The status words are drawn by the stylesheet from `data-label`, not placed as
+ * a text node: the annotator paints a rectangle for every text node a
+ * highlight runs past, not-annotatable or not, so words in here would be
+ * painted over when a selection crosses an image that failed or is loading.
+ */
 import { useEffect, useState } from 'react';
 import type { DocKind } from '../lib/recent-docs';
 import { imageSource, type ImageSession } from '../lib/doc-image';
@@ -46,6 +53,7 @@ export function DocImage({
     };
   }, [src, reference, kind, session, obsidian]);
 
+  const status = result.error ? `Image unavailable: ${result.error}` : 'Loading image…';
   return (
     <span className="not-annotatable doc-image" contentEditable={false}>
       {result.src && !result.error ? (
@@ -63,9 +71,13 @@ export function DocImage({
           onError={() => setResult({ error: 'Cannot decode image (damaged or unsupported format)' })}
         />
       ) : (
-        <span role="status" className="text-neutral-500" title={src}>
-          {result.error ? `Image unavailable: ${result.error}` : 'Loading image…'}
-        </span>
+        <span
+          role="status"
+          className="doc-image-label text-neutral-500"
+          aria-label={status}
+          data-label={status}
+          title={src}
+        />
       )}
     </span>
   );

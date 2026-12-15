@@ -393,7 +393,8 @@ html ::selection {
   color: var(--color-neutral-800);
 }
 .mermaid-modes button::before,
-.mermaid-label::before {
+.mermaid-label::before,
+.doc-image-label::before {
   content: attr(data-label);
 }
 .mermaid-error {

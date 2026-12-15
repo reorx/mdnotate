@@ -80,7 +80,7 @@ OCR 导出的 Markdown 常用 HTML 表格表达跨行和跨列。阅读器保留
 
 本地图片先找笔记相对的确切路径（也接受绝对路径）。Obsidian 嵌入还会向上找最近含 `.obsidian` 目录的祖先作为仓库根，先匹配仓库根相对路径，再按路径后缀或文件名查找附件。唯一命中才显示，多命中明确提示歧义。标准 Markdown 图片只按明确路径或笔记相对路径定位。扫描排除 `.obsidian` 和 `.git`，不跟随符号链接；最多扫描 100000 个目录项，超限提示错误，不使用部分结果猜测。
 
-`images.rs` 在 blocking task 中批量定位附件，并通过独立 command 返回图片二进制；仅读取支持的格式并校验文件签名，单张上限 25 MiB，没有开启全盘 asset protocol。前端 `doc-image.ts` 为一次文档加载合并定位、复用图片读取并管理 Blob URL，刷新会重新查找。HTTP(S) 图片沿用网页加载；SSH、剪切板的本地引用不猜目录并显示定位不可用。损坏图片的解码失败由图片组件提示。
+`images.rs` 在 blocking task 中批量定位附件，并通过独立 command 返回图片二进制；仅读取支持的格式并校验文件签名，单张上限 25 MiB，没有开启全盘 asset protocol。前端 `doc-image.ts` 为一次文档加载合并定位、复用图片读取并管理 Blob URL，刷新会重新查找。HTTP(S) 图片沿用网页加载；SSH、剪切板的本地引用不猜目录并显示定位不可用。损坏图片的解码失败由图片组件提示。加载中 / 失败的状态文字不放文本节点，而是 `data-label` + CSS `::before`（同 mermaid 图块的标签）：标注层会给高亮扫过的每个文本节点画矩形，不论它是否 `not-annotatable`，所以放文字进去，跨图划词时它会被涂黄。
 
 `DocImage` 的整棵子树始终是 `not-annotatable`：加载中、成功、失败都不增减可标注文字，错误提示不会进入搜索索引。包含实际图片嵌入的 Markdown 增加渲染版本；兼容规则见 `annotations-and-export.md`。
 
