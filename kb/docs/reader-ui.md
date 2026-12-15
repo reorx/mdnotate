@@ -62,6 +62,7 @@ OCR 导出的 Markdown 常用 HTML 表格表达跨行和跨列。阅读器保留
 
 - **图是 `<img>`（SVG data URL），不是内联 SVG。** 文档可能来自 ssh、剪切板、链接，而 webview 能调 SQL 和读文件命令。`<img>` 里脚本不执行、样式不外泄，SVG 里的标签文字也不会变成可标注的文本节点。mermaid 返回的是 HTML 序列化结果且宽度为 `100%`，`toDiagramImage` 重新序列化成合法 XML 并写上固定尺寸。
 - **配置**（`mermaid.ts`）：`securityLevel: 'strict'`、`htmlLabels: false`（`<img>` 里的 `<foreignObject>` 在 WebKit 上不可靠）。`secure` 列出文档自己的 `%%{init}%%` / front matter 不能改的项：安全级别、一切自由 CSS（mermaid 先在活页面里排版再交出 SVG）、HTML 标签和主题。主题跟随阅读器。
+- **flowchart 图片节点 `@{ img: "https://…" }`**：`<img>` 里的 SVG 不加载任何外部资源，所以画完后 `embedDiagramImages`（`mermaid-render.ts`）把 `<image href>` 的 http(s) 地址换成图片字节的 `data:` URL。mermaid 自己为了量尺寸本来就请求过这个 URL，我们再 `fetch` 一次（不带 cookie、不带 referrer，只收 `image/*`、≤ 5 MiB、10 秒超时），不放宽 `securityLevel`。**已知限制**：服务器不允许跨域读取（无 CORS 头）的图片取不到字节，仍是空框；这是 webview 的跨域规则，不是 bug。装不下的节点会去掉 `href`，不留外部地址。非 http(s) 的地址一律不动。
 - mermaid 第一次遇到图才 `import()`，是独立 chunk；配置是全局的，所以一次只画一张。画图用屏幕外的临时容器，成败都移除。
 - 语法错误或加载失败：显示源码和一行错误，其余正文不受影响。
 - 超宽的图先缩到正文列内，最多缩到 60%，再窄就在自己的框里横向滚动。

@@ -43,6 +43,58 @@ export function toDiagramImage(markup: string): DiagramImage {
   return { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`, width, height };
 }
 
+/** What an image node in a diagram may be turned into: its bytes as a `data:` URL, or null for nothing. */
+export type ImageLoader = (url: string) => Promise<string | null>;
+
+const IMAGE_TYPE = /^image\/(png|jpe?g|gif|webp|avif|bmp|svg\+xml)\s*(;|$)/i;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_TIMEOUT_MS = 10_000;
+
+/**
+ * Fetch one image of a diagram for embedding. Mermaid has already requested the
+ * same URL once, to measure it, so this adds no new place the document can
+ * reach — but it sends nothing of the app's along: no cookies, no referrer. A
+ * server that does not allow cross-origin reads, a reply that is not a picture
+ * and one that is too big all come back as null, and the node stays an empty
+ * frame as it was.
+ */
+export async function loadImageAsDataUrl(url: string): Promise<string | null> {
+  const response = await fetch(url, {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+  });
+  const type = response.headers.get('content-type') ?? '';
+  if (!response.ok || !IMAGE_TYPE.test(type)) return null;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > MAX_IMAGE_BYTES) return null;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${type.split(';')[0].trim().toLowerCase()};base64,${btoa(binary)}`;
+}
+
+/**
+ * An `<img>` that holds an SVG will not load anything the SVG points at, so the
+ * picture of a flowchart image node (`A@{ img: "https://…" }`) would be an
+ * empty frame. Replace each web address with the bytes themselves; what cannot
+ * be loaded loses its address, so nothing is left to be asked for. `data:`
+ * images already work and are not touched.
+ */
+export async function embedDiagramImages(markup: string, load: ImageLoader): Promise<string> {
+  const svg = new DOMParser().parseFromString(markup, 'text/html').querySelector('svg');
+  if (!svg) return markup;
+  const images = [...svg.querySelectorAll('image')].filter((image) => /^https?:/i.test(image.getAttribute('href') ?? ''));
+  if (images.length === 0) return markup;
+  await Promise.all(
+    images.map(async (image) => {
+      const data = await load(image.getAttribute('href') ?? '').catch(() => null);
+      if (data) image.setAttribute('href', data);
+      else image.removeAttribute('href');
+    }),
+  );
+  return svg.outerHTML;
+}
+
 let drawn = 0;
 
 async function draw(source: string, theme: ResolvedTheme): Promise<DiagramImage> {
@@ -58,7 +110,7 @@ async function draw(source: string, theme: ResolvedTheme): Promise<DiagramImage>
     mermaid.initialize(mermaidConfig(theme));
     drawn += 1;
     const { svg } = await mermaid.render(`mdnotate-mermaid-${drawn}`, source, host);
-    return toDiagramImage(svg);
+    return toDiagramImage(await embedDiagramImages(svg, loadImageAsDataUrl));
   } finally {
     host.remove();
   }
