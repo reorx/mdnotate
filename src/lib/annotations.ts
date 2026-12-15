@@ -58,9 +58,14 @@ type Passage = { quote: string; start: number; end: number };
  * mermaid block), one selector per piece. Those elements hold no counted text,
  * so the pieces are one passage whenever only whitespace lies between them;
  * pieces with words between them were picked separately, and the first stands.
+ *
+ * A piece of only whitespace (the line break beside a picture, where the mouse
+ * was released) is not a passage of its own and must not lengthen the quote:
+ * it is dropped unless nothing else is left.
  */
 function passageOf(selectors: Passage[], text: string | undefined): Passage | null {
-  const [first, ...rest] = [...selectors].sort((a, b) => a.start - b.start);
+  const words = text === undefined ? selectors : selectors.filter((s) => text.slice(s.start, s.end).trim() !== '');
+  const [first, ...rest] = [...(words.length > 0 ? words : selectors)].sort((a, b) => a.start - b.start);
   if (!first || text === undefined) return first ?? null;
   let end = first.end;
   for (const next of rest) {

@@ -221,6 +221,20 @@ describe('a selection the library cut into pieces', () => {
     expect(stored(piece(7, 11), piece(0, 7))).toEqual([0, 11, 'before\ncode']);
   });
 
+  it('does not end the quote on whitespace picked up beside a picture', () => {
+    expect(stored(piece(0, 6), piece(6, 7))).toEqual([0, 6, 'before']);
+    expect(stored(piece(0, 6), piece(7, 11), piece(11, 12))).toEqual([0, 11, 'before\ncode']);
+    expect(stored(piece(5, 6), piece(0, 5))).toEqual([0, 6, 'before']);
+  });
+
+  it('does not start the quote on whitespace either', () => {
+    expect(stored(piece(6, 7), piece(7, 11))).toEqual([7, 11, 'code']);
+  });
+
+  it('keeps a selection of whitespace only as it is', () => {
+    expect(stored(piece(6, 7))).toEqual([6, 7, '\n']);
+  });
+
   it('keeps to the first passage when words lie between them', () => {
     expect(stored(piece(0, 6), piece(23, 32))).toEqual([0, 6, 'before']);
   });
