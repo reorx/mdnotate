@@ -227,6 +227,12 @@ describe('a selection the library cut into pieces', () => {
     expect(stored(piece(5, 6), piece(0, 5))).toEqual([0, 6, 'before']);
   });
 
+  it('trims whitespace inside a single selector too, moving the offsets with it', () => {
+    // What the browser really gave: one selector, ending on the line break.
+    expect(stored(piece(0, 7))).toEqual([0, 6, 'before']);
+    expect(stored(piece(6, 12))).toEqual([7, 11, 'code']);
+  });
+
   it('does not start the quote on whitespace either', () => {
     expect(stored(piece(6, 7), piece(7, 11))).toEqual([7, 11, 'code']);
   });

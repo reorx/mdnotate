@@ -304,8 +304,10 @@ export function useTextAnnotator({
       return null;
     }
     const annotation: Annotation = { ...created, comment };
-    // The live copy has to match what is stored: the comment, and one passage.
-    if (comment !== null || cut) anno.updateAnnotation(toRecogitoAnnotation(annotation));
+    // The live copy has to match what is stored: the comment, and one passage
+    // without the whitespace trimmed off its ends.
+    const trimmed = created.quote !== draft?.target.selector[0]?.quote;
+    if (comment !== null || cut || trimmed) anno.updateAnnotation(toRecogitoAnnotation(annotation));
     onCreate(annotation);
     anno.cancelSelected();
     return annotation;

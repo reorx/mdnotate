@@ -75,13 +75,32 @@ function passageOf(selectors: Passage[], text: string | undefined): Passage | nu
   return end === first.end ? first : { quote: text.slice(first.start, end), start: first.start, end };
 }
 
+/**
+ * The passage without the whitespace around it. Releasing the mouse on a
+ * diagram or an image can leave the selection ending (or starting) on the line
+ * break next to it, inside a single selector; the quote would then end in a
+ * newline and the export gains an empty `> ` line. Offsets move with the quote.
+ * A passage of nothing but whitespace is left alone.
+ */
+function trimmedPassage(passage: Passage): Passage {
+  const lead = passage.quote.length - passage.quote.trimStart().length;
+  const trail = passage.quote.length - passage.quote.trimEnd().length;
+  if (lead + trail >= passage.quote.length) return passage;
+  return {
+    quote: passage.quote.slice(lead, passage.quote.length - trail),
+    start: passage.start + lead,
+    end: passage.end - trail,
+  };
+}
+
 /** `text` is what offsets are counted in; without it only the first piece of a cut selection is kept. */
 export function fromRecogitoAnnotation(annotation: TextAnnotation, now: number, text?: string): Annotation | null {
-  const selector = passageOf(
+  const passage = passageOf(
     annotation.target.selector.filter((s) => typeof s.start === 'number' && typeof s.end === 'number'),
     text,
   );
-  if (!selector) return null;
+  if (!passage) return null;
+  const selector = trimmedPassage(passage);
   const comment = annotation.bodies.find((b) => b.purpose === COMMENT_PURPOSE)?.value ?? null;
   return {
     id: annotation.id,
